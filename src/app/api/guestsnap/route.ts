@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase, GUEST_SNAP_BUCKET } from "@/lib/supabase";
 import { isR2Configured, r2Put } from "@/lib/r2";
+import { notifyTelegram } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 
@@ -80,5 +81,8 @@ export async function POST(req: Request) {
     album_id: albumId,
   });
 
+  await notifyTelegram(
+    `${mediaType === "video" ? "🎬" : "📸"} ${uploaderName || "이름 없는 하객"} 님이 게스트스냅에 ${mediaType === "video" ? "영상" : "사진"}을 올렸어요`
+  );
   return NextResponse.json({ ok: true });
 }

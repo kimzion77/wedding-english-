@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { notifyTelegram } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 
@@ -44,5 +45,9 @@ export async function POST(req: Request) {
   if (error) {
     return NextResponse.json({ error: "기록에 실패했습니다." }, { status: 500 });
   }
+  const who = (body?.uploader_name || "").trim() || "이름 없는 하객";
+  await notifyTelegram(
+    `${body?.media_type === "video" ? "🎬" : "📸"} ${who} 님이 게스트스냅에 ${body?.media_type === "video" ? "영상" : "사진"}을 올렸어요`
+  );
   return NextResponse.json({ ok: true });
 }

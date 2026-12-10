@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { notifyTelegram } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,5 +90,6 @@ export async function POST(req: Request) {
   if (error || !data) {
     return NextResponse.json({ error: "앨범 생성에 실패했습니다." }, { status: 500 });
   }
+  await notifyTelegram(`📒 ${name.slice(0, 40)} 님이 게스트스냅 앨범을 만들었어요`);
   return NextResponse.json({ id: data.id });
 }
