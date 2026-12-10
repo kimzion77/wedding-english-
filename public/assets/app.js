@@ -953,8 +953,14 @@
     document.body.classList.remove('sealed');
     if(coverSeal) coverSeal.style.display='none';
     const go=()=>target.scrollIntoView({behavior:'auto', block:'start'});
-    // Re-anchor repeatedly while photos above load and shift the layout
-    [100,400,900,1600,2600].forEach(ms=>setTimeout(go, ms));
-    window.addEventListener('load', ()=>setTimeout(go, 200), {once:true});
+    // Re-anchor every 0.2s for 5s while photos above load and shift the layout.
+    // Stop immediately once the guest scrolls on their own (wheel/touch).
+    let userMoved=false;
+    const markUser=()=>{ userMoved=true; };
+    window.addEventListener('wheel', markUser, {passive:true, once:true});
+    window.addEventListener('touchstart', markUser, {passive:true, once:true});
+    go();
+    const iv=setInterval(()=>{ if(userMoved){ clearInterval(iv); return; } go(); }, 200);
+    setTimeout(()=>clearInterval(iv), 5000);
   })();
 })();
