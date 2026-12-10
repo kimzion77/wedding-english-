@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSupabase, GUEST_SNAP_BUCKET } from "@/lib/supabase";
 import { isR2Configured, r2Put } from "@/lib/r2";
-import { notifyTelegram } from "@/lib/telegram";
+import { notifyTelegramMedia } from "@/lib/telegram";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 const ALLOWED = /^(image|video)\//;
 
@@ -73,16 +74,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "업로드에 실패했습니다." }, { status: 500 });
   }
 
-  await supabase.from("guestsnap").insert({
-    file_path: path,
-    media_type: mediaType,
-    size: file.size,
-    uploader_name: uploaderName,
-    album_id: albumId,
-  });
+  const { data: row } = await supabase
+    .from("guestsnap")
+    .insert({
+      file_path: path,
+      media_type: mediaType,
+      size: file.size,
+      uploader_name: uploaderName,
+      album_id: albumId,
+    })
+    .select("id")
+    .single();
 
-  await notifyTelegram(
-    `${mediaType === "video" ? "🎬" : "📸"} ${uploaderName || "이름 없는 하객"} 님이 게스트스냅에 ${mediaType === "video" ? "영상" : "사진"}을 올렸어요`
+  // 하객 응답을 지연시키지 않도록 텔레그램 전송은 응답 이후에 처리
+  const origin = new URL(req.url).origin;
+  after(() =>
+    notifyTelegramMedia({
+      buffer,
+      mediaType,
+      contentType: file.type,
+      filename: `${path.split("/").pop()}`,
+      caption: `${mediaType === "video" ? "🎬" : "📸"} ${uploaderName || "이름 없는 하객"} 님이 게스트스냅에 ${mediaType === "video" ? "영상" : "사진"}을 올렸어요`,
+      fallbackUrl: row?.id ? `${origin}/api/guestsnap/file?id=${row.id}` : undefined,
+    })
   );
   return NextResponse.json({ ok: true });
 }
