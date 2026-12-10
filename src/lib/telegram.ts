@@ -24,14 +24,13 @@ export async function notifyTelegram(text: string): Promise<void> {
   }
 }
 
-// 텔레그램 봇 API 업로드 한도: sendPhoto 10MB, sendVideo/sendDocument 50MB
-const PHOTO_MAX = 10 * 1024 * 1024;
+// 텔레그램 봇 API 업로드 한도: sendDocument 50MB
 const FILE_MAX = 50 * 1024 * 1024;
 
 /**
- * 업로드된 사진·영상 파일 자체를 텔레그램으로 전송.
- * 사진 ≤10MB → sendPhoto, 그보다 크면 sendDocument(원본 화질),
- * 영상 ≤50MB → sendVideo, 한도 초과나 전송 실패 시 링크가 담긴 텍스트로 대체.
+ * 업로드된 사진·영상을 원본 파일 그대로(sendDocument) 텔레그램으로 전송.
+ * sendPhoto/sendVideo 는 텔레그램이 재압축·메타데이터 제거를 하므로 쓰지 않는다.
+ * 50MB 초과나 전송 실패 시 파일 링크가 담긴 텍스트로 대체.
  */
 export async function notifyTelegramMedia(opts: {
   buffer: Buffer | null;
@@ -60,29 +59,15 @@ export async function notifyTelegramMedia(opts: {
   };
   const type = opts.contentType || byExt[ext] || (mediaType === "video" ? "video/mp4" : "image/jpeg");
 
-  // sendPhoto 는 JPG/PNG/WebP 만 받는다 — 아이폰 HEIC 등은 문서(원본)로 보낸다
-  const photoOk = ["jpg", "jpeg", "png", "webp"].includes(ext);
-  let method: string;
-  let field: string;
-  if (mediaType === "video") {
-    method = "sendVideo";
-    field = "video";
-  } else if (photoOk && buffer.length <= PHOTO_MAX) {
-    method = "sendPhoto";
-    field = "photo";
-  } else {
-    method = "sendDocument";
-    field = "document";
-  }
-
   try {
     const form = new FormData();
     form.append("chat_id", c.chatId);
     form.append("caption", caption);
-    if (method === "sendVideo") form.append("supports_streaming", "true");
-    form.append(field, new Blob([new Uint8Array(buffer)], { type }), name);
+    // 영상·사진으로 자동 변환되지 않고 원본 파일로 남도록
+    form.append("disable_content_type_detection", "true");
+    form.append("document", new Blob([new Uint8Array(buffer)], { type }), name);
 
-    const r = await fetch(`https://api.telegram.org/bot${c.token}/${method}`, {
+    const r = await fetch(`https://api.telegram.org/bot${c.token}/sendDocument`, {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(45000),
