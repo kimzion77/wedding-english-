@@ -1,12 +1,11 @@
 import { getServerSupabase, GUEST_SNAP_BUCKET } from "@/lib/supabase";
-import { isR2Configured, r2GetStream } from "@/lib/r2";
+import { isR2Configured, r2SignedGetUrl } from "@/lib/r2";
 
 export const runtime = "nodejs";
 
 /**
- * 게스트스냅 파일을 "우리 사이트 도메인" 경유로 제공한다.
- * 브라우저는 R2 주소를 직접 호출하지 않으므로 어떤 네트워크에서도 보이고,
- * 버킷은 비공개로 유지된다. (id = guestsnap 테이블의 행 id)
+ * 게스트스냅 ID를 기존대로 검증하고 비공개 R2 파일의 임시 URL로 연결한다.
+ * 원본의 전송은 R2가 처리하며, 버킷 및 자격증명은 공개하지 않는다.
  */
 export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("id");
@@ -27,17 +26,19 @@ export async function GET(req: Request) {
     row.media_type === "video" ? "video/mp4" : "image/jpeg";
 
   if (isR2Configured()) {
-    const obj = await r2GetStream(row.file_path);
-    if (!obj) return new Response("Not found", { status: 404 });
-    return new Response(obj.stream, {
-      headers: {
-        "Content-Type": obj.contentType ?? fallbackType,
-        "Cache-Control": "private, max-age=3600",
-        ...(obj.contentLength
-          ? { "Content-Length": String(obj.contentLength) }
-          : {}),
-      },
-    });
+    try {
+      const signedUrl = await r2SignedGetUrl(row.file_path, 15 * 60);
+      return new Response(null, {
+        status: 307,
+        headers: {
+          Location: signedUrl,
+          "Cache-Control": "private, no-store",
+          "Referrer-Policy": "no-referrer",
+        },
+      });
+    } catch {
+      return new Response("Media unavailable", { status: 502 });
+    }
   }
 
   // R2 미설정 시 Supabase Storage 폴백
