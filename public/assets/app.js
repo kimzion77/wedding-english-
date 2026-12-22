@@ -666,16 +666,16 @@
   // ---- guest book stack (cover = guest photo, title = name) ----
   const bookStack=$('#bookStack');
   function coverSrc(a){ const p=(a.photos||[]).find(x=>!(x&&typeof x==='object'&&x.type==='video')); return p?(typeof p==='object'?p.src:p):''; }
-  // 표지 마크업 — 사진 있으면 사진, 영상만 있으면 영상 첫 프레임 (preload metadata + #t=0.1)
+  // 게스트 책 표지에는 사진만 지연 로드하고, 영상은 재생 버튼으로 표시.
   function coverHtml(a){
     const photos = a.photos || [];
-    let firstImg = '', firstVid = '';
+    let firstImg = '', hasVideo = false;
     for (const p of photos) {
-      if (p && typeof p === 'object' && p.type === 'video') { if (!firstVid) firstVid = p.src; }
+      if (p && typeof p === 'object' && p.type === 'video') { hasVideo = true; }
       else { if (!firstImg) firstImg = (typeof p === 'object' ? p.src : p); }
     }
-    if (firstImg) return `<img src="${esc(firstImg)}" alt="">`;
-    if (firstVid) return `<video src="${esc(firstVid)}#t=0.1" muted playsinline preload="metadata" loop autoplay></video>`;
+    if (firstImg) return `<img src="${esc(firstImg)}" alt="" loading="lazy" decoding="async">`;
+    if (hasVideo) return `<span class="vbadge" aria-hidden="true">▶</span>`;
     return '';
   }
   let _rackPage=0;
@@ -714,7 +714,7 @@
     const start=_albPage*PER, items=_albMedia.slice(start,start+PER);
     saGrid.innerHTML='<div class="snap-grid">'+items.map((m,k)=>{ const i=start+k; return (
       m.isV
-        ? `<button class="cell vid" data-i="${i}"><video src="${esc(m.src)}" preload="metadata" muted></video><span class="vbadge">▶</span></button>`
+        ? `<button class="cell vid" data-i="${i}"><video src="${esc(m.src)}" preload="none" muted></video><span class="vbadge">▶</span></button>`
         : `<button class="cell" data-i="${i}"><img src="${esc(m.src)}" alt="" loading="lazy"></button>`
     );}).join('')+'</div>'+(pages>1?`<div class="rack-nav"><button class="rk-arrow" id="abPrev" ${_albPage===0?'disabled':''}>‹</button><span class="rk-page">${_albPage+1} / ${pages}</span><button class="rk-arrow" id="abNext" ${_albPage===pages-1?'disabled':''}>›</button></div>`:'');
     saGrid.querySelectorAll('.cell').forEach(cl=>cl.addEventListener('click',()=>{ _lbSet=_albMedia; showLb(+cl.dataset.i); openModal(lightbox); }));
@@ -747,7 +747,7 @@
     const start=_galPage*PER, pageItems=all.slice(start,start+PER);
     slList.innerHTML = '<div class="snap-grid">'+pageItems.map((m,k)=>{ const i=start+k; return (
       m.isV
-        ? `<button class="cell vid" data-i="${i}"><video src="${esc(m.src)}" preload="metadata" muted></video><span class="vbadge">▶</span></button>`
+        ? `<button class="cell vid" data-i="${i}"><video src="${esc(m.src)}" preload="none" muted></video><span class="vbadge">▶</span></button>`
         : `<button class="cell" data-i="${i}"><img src="${esc(m.src)}" loading="lazy" alt=""></button>`
     );}).join('')+'</div>'+(pages>1?`<div class="rack-nav"><button class="rk-arrow" id="glPrev" ${_galPage===0?'disabled':''} aria-label="Previous">‹</button><span class="rk-page">${_galPage+1} / ${pages}</span><button class="rk-arrow" id="glNext" ${_galPage===pages-1?'disabled':''} aria-label="Next">›</button></div>`:'');
     slList.querySelectorAll('.cell').forEach(cl=>cl.addEventListener('click',()=>openLightbox(_allMedia[+cl.dataset.i])));
